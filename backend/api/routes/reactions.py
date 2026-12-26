@@ -7,6 +7,8 @@ from chemistry.ml_reaction_prediction import (
     ReactionPredictorUnavailable,
     predict_with_transformer,
     predictor_status,
+    map_reaction_atoms,
+    atom_mapper_status,
 )
 
 router = APIRouter(prefix="/api/reactions", tags=["Reactions"])
@@ -32,11 +34,7 @@ def reaction_engine_status():
     return {
         "transformer": predictor_status(),
         "rule_engine": {"available": True, "mode": "curated_rules_and_rdkit_smarts"},
-        "atom_mapping": {
-            "available": False,
-            "mode": "optional_rxnmapper_not_installed_in_serverless_api",
-            "note": "Atom mapping requires a complete reactants-to-products reaction.",
-        },
+        "atom_mapping": atom_mapper_status(),
     }
 
 
