@@ -7,21 +7,21 @@ Last reviewed: 2026-12-26
 - GitHub repository: `suvradeepdatta7-lab/Chemstudio`.
 - Production branch: `main`.
 - Vercel project: `chemstudio-workbench`.
-- The latest preview deployment from `phase-1-stabilization` reached Vercel state `READY`.
-- The Vercel build log confirms that Python backend dependencies installed and the Vite production build completed.
+- An earlier preview deployment reached Vercel state `READY`; the latest code changes are building in preview.
+- The Vercel build log confirms that Python backend dependency installation and the Vite production build completed on the earlier preview commit.
 - Vercel reported large JavaScript chunks, including one approximately 29 MB before gzip. This is a performance issue to investigate before a broad public launch.
-- No GitHub Actions workflow runs were found for the preview commit at the time of review.
-- No project environment variables were configured at the time of review.
+- A GitHub Actions workflow now runs backend regression/API tests and the frontend production build. The latest run must pass on the exact release commit.
+- No project environment variables were configured at the time of provider inspection.
 - Vercel runtime-error aggregation returned no errors for the preceding seven days. This is not proof that all routes work; request logs were unavailable for the selected retention window.
 
 ## Production blockers
 
-1. **Persistent database:** the backend falls back to SQLite under `/tmp` on Vercel. Serverless temporary storage is not durable or shared across function instances. Configure managed PostgreSQL and set `DATABASE_URL` before enabling accounts and saved projects for real users.
-2. **Stable signing secret:** configure `CHEMSTUDIO_SECRET_KEY` as a Vercel encrypted environment variable. Without it, the application generates an ephemeral development secret, so sessions can become invalid across cold starts.
+1. **Persistent database:** the backend falls back to SQLite under `/tmp` on Vercel. Serverless temporary storage is not durable or shared across function instances. The auth routes now fail closed with HTTP 503 until managed PostgreSQL is configured.
+2. **Stable signing secret:** configure `CHEMSTUDIO_SECRET_KEY` as a Vercel encrypted environment variable. The auth routes remain disabled on Vercel until this stable key exists.
 3. **Production mode:** set `CHEMSTUDIO_ENV=production` only after the signing secret is configured. Production startup intentionally fails closed if the secret is missing.
 4. **Password reset delivery:** the current endpoint prepares a hashed token but does not send email or expose a reset-token redemption flow. Do not advertise password reset as operational.
 5. **Access protection:** the project has SSO protection enabled for Vercel deployment hostnames. Validate the intended public access policy before launch.
-6. **Browser acceptance:** the preview host could not be independently exercised through an authenticated browser session during this review. Test editor drawing/import/export, analysis, 3D viewer, nomenclature, spectroscopy estimates, coordination lab, reactions, authentication, and saved projects in a real browser.
+6. **Browser acceptance:** the preview host could not be independently exercised through an authenticated browser session during this review. Test editor drawing/import/export, analysis, 3D viewer, nomenclature, spectroscopy estimates, coordination lab, and reactions in a real browser. Test registration, login, and saved projects after persistent storage is configured.
 
 ## Scientific capability boundaries
 
