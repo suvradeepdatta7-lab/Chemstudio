@@ -214,6 +214,13 @@ export function fetchReactionEngineStatus() {
   return request('/api/reactions/engine-status', { method: 'GET' });
 }
 
+export function mapReactionAtoms(payload) {
+  return request('/api/reactions/map-atoms', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 // ---------- Authentication ----------
 export async function registerUser({ email, fullName, password }) {
   const res = await request('/api/auth/register', {
