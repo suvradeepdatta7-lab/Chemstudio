@@ -85,7 +85,11 @@ async def predict_with_transformer(
     }
     timeout = httpx.Timeout(90.0, connect=10.0)
     async with httpx.AsyncClient(timeout=timeout) as client:
-        headers = {}\n        token = os.getenv("CHEMSTUDIO_RXN_PREDICTOR_TOKEN", "").strip()\n        if token:\n            headers["Authorization"] = f"Bearer {token}"\n        response = await client.post(base, json=payload, headers=headers)
+        headers = {}
+        token = os.getenv("CHEMSTUDIO_RXN_PREDICTOR_TOKEN", "").strip()
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        response = await client.post(base, json=payload, headers=headers)
         response.raise_for_status()
         result = response.json()
 
@@ -139,4 +143,18 @@ def map_reaction_atoms(reactants_smiles: str, products_smiles: str) -> dict[str,
         "mapping_confidence": mapped.get("confidence"),
         "engine": "RXNMapper",
         "note": "Atom correspondence only; this does not establish a mechanism or curved-arrow pathway.",
+    }
+
+
+def atom_mapper_status() -> dict[str, Any]:
+    """Check whether the optional RXNMapper package is installed."""
+    try:
+        from importlib.util import find_spec
+        installed = find_spec("rxnmapper") is not None
+    except (ImportError, ValueError):
+        installed = False
+    return {
+        "available": installed,
+        "mode": "optional_rxnmapper" if installed else "not_installed",
+        "note": "Atom mapping requires a complete reactants-to-products reaction.",
     }
