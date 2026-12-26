@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChemicalEditor } from '../components/ChemicalEditor.jsx';
-import { fetchReactionEngineStatus, predictReactionWithModel, mapReactionAtoms } from '../services/api.js';
+import { fetchReactionEngineStatus, predictReactionWithModel, predictReactionProduct, mapReactionAtoms } from '../services/api.js';
 
 const LOSSEN_STEPS = [
   { title: '1 · Deprotonation', detail: 'Hydroxide removes the hydroxamate N–H proton. This activates the substrate for rearrangement.', arrows: ' :OH⁻ → H–N ; N–H bond electrons → N', intermediate: 'R–C(=O)–N⁻–O–C(=O)–R′' },
@@ -57,14 +57,26 @@ export function ReactionMechanismPage() {
       const smiles = (await editorRef.current.getSmiles()).trim();
       if (!smiles) throw new Error('Draw at least one substrate first.');
       setSubstrateSmiles(smiles);
-      const response = await predictReactionWithModel({
-        reactants_smiles: smiles,
-        reagent_smiles: reagentSmiles.trim(),
-        conditions: [reagent, conditions].filter(Boolean).join('; '),
-        top_n: topN,
-      });
+      let response;
+      if (status?.transformer?.available) {
+        response = await predictReactionWithModel({
+          reactants_smiles: smiles,
+          reagent_smiles: reagentSmiles.trim(),
+          conditions: [reagent, conditions].filter(Boolean).join('; '),
+          top_n: topN,
+        });
+      } else {
+        response = await predictReactionProduct({
+          reactants: smiles,
+          reagents: [reagent, reagentSmiles].filter(Boolean).join('; '),
+          conditions,
+          category: 'organic',
+        });
+        response = { ...response, engine: 'curated_rules', provider: 'ChemStudio RDKit rule engine' };
+      }
       setResult(response);
-      if (!response.predictions?.length) setError('The prediction model returned no valid product candidates for this input.');
+      if (response.engine === 'curated_rules' && !response.matched) setError(response.message || 'No supported curated rule matched this input.');
+      else if (response.engine !== 'curated_rules' && !response.predictions?.length) setError('The prediction model returned no valid product candidates for this input.');
     } catch (err) {
       setError(err.message || 'Reaction prediction failed.');
     } finally {
@@ -78,7 +90,7 @@ export function ReactionMechanismPage() {
         <header className="docs-header dash-header">
           <div>
             <h1 className="docs-title">Reaction Mechanism & Product Prediction</h1>
-            <p className="docs-lead">Draw starting materials, add reagents and conditions, and request ranked product candidates from a transformer reaction model.</p>
+            <p className="docs-lead">Draw starting materials, add reagents and conditions, and use built-in curated RDKit rules, with an optional transformer when configured.</p>
           </div>
           <span className="saved-type">Organic reaction workspace</span>
         </header>
@@ -87,7 +99,7 @@ export function ReactionMechanismPage() {
           <div className="section-head">
             <h2>Reaction setup</h2>
             <span className="saved-type">
-              {status?.transformer?.available ? 'Transformer endpoint configured' : 'Transformer not connected'}
+              {status?.transformer?.available ? 'Transformer endpoint configured' : 'Built-in rules available'}
             </span>
           </div>
           <p className="muted-note">Draw the substrate(s) in the editor. Add any reagent as a structure using SMILES as well as its familiar name. Separate multiple reagent SMILES with dots. Solvent, catalyst and temperature can be entered as conditions.</p>
