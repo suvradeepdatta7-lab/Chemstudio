@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChemicalEditor } from '../components/ChemicalEditor.jsx';
-import { fetchReactionEngineStatus, predictReactionWithModel } from '../services/api.js';
+import { fetchReactionEngineStatus, predictReactionWithModel, mapReactionAtoms } from '../services/api.js';
 
 const LOSSEN_STEPS = [
   { title: '1 · Deprotonation', detail: 'Hydroxide removes the hydroxamate N–H proton. This activates the substrate for rearrangement.', arrows: ' :OH⁻ → H–N ; N–H bond electrons → N', intermediate: 'R–C(=O)–N⁻–O–C(=O)–R′' },
@@ -20,12 +20,28 @@ export function ReactionMechanismPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [substrateSmiles, setSubstrateSmiles] = useState('');
-  const [showExample, setShowExample] = useState(false);
+  const [atomMaps, setAtomMaps] = useState({});\n  const [mappingBusy, setMappingBusy] = useState('');\n  const [showExample, setShowExample] = useState(false);
   const [exampleStep, setExampleStep] = useState(0);
 
   useEffect(() => {
     fetchReactionEngineStatus().then(setStatus).catch(() => setStatus(null));
   }, []);
+
+  const mapCandidate = async (candidate) => {
+    setMappingBusy(candidate.smiles);
+    setError('');
+    try {
+      const mapped = await mapReactionAtoms({
+        reactants_smiles: [substrateSmiles, reagentSmiles].filter(Boolean).join('.'),
+        products_smiles: candidate.smiles,
+      });
+      setAtomMaps((current) => ({ ...current, [candidate.smiles]: mapped }));
+    } catch (err) {
+      setError(err.message || 'Atom mapping is unavailable.');
+    } finally {
+      setMappingBusy('');
+    }
+  };
 
   const predict = async () => {
     setError('');
@@ -69,7 +85,7 @@ export function ReactionMechanismPage() {
           <div className="section-head">
             <h2>Reaction setup</h2>
             <span className="saved-type">
-              {status?.transformer?.available ? 'Transformer connected' : 'Transformer not connected'}
+              {status?.transformer?.available ? 'Transformer endpoint configured' : 'Transformer not connected'}
             </span>
           </div>
           <p className="muted-note">Draw the substrate(s) in the editor. Add any reagent as a structure using SMILES as well as its familiar name. Separate multiple reagent SMILES with dots. Solvent, catalyst and temperature can be entered as conditions.</p>
@@ -111,6 +127,14 @@ export function ReactionMechanismPage() {
                   <p><strong>Formula:</strong> {candidate.formula}</p>
                   <p><strong>Molecular weight:</strong> {candidate.molecular_weight} g/mol</p>
                   <p className="smiles-box"><code>{candidate.smiles}</code></p>
+                  <button className="btn btn-secondary" type="button" disabled={mappingBusy === candidate.smiles} onClick={() => mapCandidate(candidate)}>
+                    {mappingBusy === candidate.smiles ? 'Mapping atoms…' : 'Map atoms (RXNMapper)'}
+                  </button>
+                  {atomMaps[candidate.smiles] && <div className="smiles-box" style={{ marginTop: 10 }}>
+                    <strong>Atom-mapped reaction:</strong><br /><code>{atomMaps[candidate.smiles].mapped_reaction_smiles}</code>
+                    {atomMaps[candidate.smiles].mapping_confidence != null && <p>Mapping confidence: {atomMaps[candidate.smiles].mapping_confidence.toFixed(3)}</p>}
+                    <p className="muted-note">{atomMaps[candidate.smiles].note}</p>
+                  </div>}
                 </article>
               ))}
             </div>
