@@ -51,6 +51,6 @@ def get_capabilities():
             {"id": "name_to_structure", "label": "Name to Structure (OPSIN)", "status": "available"},
             {"id": "auth_projects", "label": "Accounts, Auth & Saved Projects", "status": "available"},
             {"id": "iupac", "label": "Structure to IUPAC Name (PubChem NIH)", "status": "available"},
-            {"id": "spectra", "label": "1H/13C NMR & IR Prediction", "status": "planned"},
+            {"id": "spectra", "label": "IR/1H/13C NMR Reference Estimates (educational, not experimental spectra)", "status": active_status},
         ],
     }
