@@ -80,4 +80,3 @@ def get_capabilities():
         ],
         "runtime": runtime,
     }
-}
