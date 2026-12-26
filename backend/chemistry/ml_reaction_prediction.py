@@ -85,11 +85,11 @@ async def predict_with_transformer(
     }
     timeout = httpx.Timeout(90.0, connect=10.0)
     async with httpx.AsyncClient(timeout=timeout) as client:
-        response = await client.post(base, json=payload)
+        headers = {}\n        token = os.getenv("CHEMSTUDIO_RXN_PREDICTOR_TOKEN", "").strip()\n        if token:\n            headers["Authorization"] = f"Bearer {token}"\n        response = await client.post(base, json=payload, headers=headers)
         response.raise_for_status()
         result = response.json()
 
-    raw = result.get("predictions", result if isinstance(result, list) else [])
+    raw = result if isinstance(result, list) else result.get("predictions", [])
     candidates = []
     seen = set()
     for item in raw[:10]:
@@ -115,4 +115,28 @@ async def predict_with_transformer(
             "Machine-learning candidate predictions are not guaranteed products. "
             "Review chemoselectivity, regioselectivity, stereochemistry, work-up and literature."
         ),
+    }
+
+
+def map_reaction_atoms(reactants_smiles: str, products_smiles: str) -> dict[str, Any]:
+    """Optionally map atoms in a known reaction using RXNMapper."""
+    reaction = f"{reactants_smiles}>>{products_smiles}"
+    try:
+        from rxnmapper import RXNMapper
+    except ImportError as exc:
+        raise ReactionPredictorUnavailable(
+            "RXNMapper is optional. Install backend/requirements-ml.txt in the ML worker."
+        ) from exc
+    try:
+        mapper = RXNMapper()
+        mapped = mapper.get_attention_guided_atom_maps([reaction])[0]
+    except Exception as exc:
+        raise ValueError("RXNMapper could not map this reaction.") from exc
+    if not mapped or not mapped.get("mapped_rxn"):
+        raise ValueError("RXNMapper returned no atom mapping for this reaction.")
+    return {
+        "mapped_reaction_smiles": mapped["mapped_rxn"],
+        "mapping_confidence": mapped.get("confidence"),
+        "engine": "RXNMapper",
+        "note": "Atom correspondence only; this does not establish a mechanism or curved-arrow pathway.",
     }
