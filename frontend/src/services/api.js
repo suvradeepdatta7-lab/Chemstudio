@@ -203,6 +203,17 @@ export function predictReactionProduct(payload) {
   });
 }
 
+export function predictReactionWithModel(payload) {
+  return request('/api/reactions/predict-ml', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchReactionEngineStatus() {
+  return request('/api/reactions/engine-status', { method: 'GET' });
+}
+
 // ---------- Authentication ----------
 export async function registerUser({ email, fullName, password }) {
   const res = await request('/api/auth/register', {
