@@ -1,12 +1,13 @@
 """Health and capability reporting endpoints for ChemStudio."""
 
+import os
 from importlib.util import find_spec
 
 from fastapi import APIRouter
 
 router = APIRouter(prefix="/api", tags=["Health"])
 
-APP_VERSION = "0.4.0"
+APP_VERSION = "0.4.1"
 
 
 def get_rdkit_info() -> tuple[bool, str | None]:
@@ -24,8 +25,12 @@ def get_runtime_capabilities() -> dict:
 
     rdkit_installed, rdkit_version = get_rdkit_info()
     persistent_database = not (IS_VERCEL and DATABASE_URL.startswith("sqlite"))
+    stable_signing_secret = bool(os.getenv("CHEMSTUDIO_SECRET_KEY", "").strip())
+    auth_projects_ready = persistent_database and stable_signing_secret
     return {
         "persistent_database": persistent_database,
+        "stable_signing_secret_configured": stable_signing_secret,
+        "auth_projects_ready": auth_projects_ready,
         "rdkit_installed": rdkit_installed,
         "rdkit_version": rdkit_version,
     }
@@ -51,9 +56,12 @@ def get_capabilities():
     runtime = get_runtime_capabilities()
     rdkit_installed = runtime["rdkit_installed"]
     active_status = "available" if rdkit_installed else "unavailable"
-    persistence_status = (
-        "available" if runtime["persistent_database"] else "local-only"
-    )
+    if runtime["auth_projects_ready"]:
+        auth_status = "available"
+    elif not runtime["persistent_database"]:
+        auth_status = "local-only"
+    else:
+        auth_status = "configuration-required"
     return {
         "current_stage": "integration-verification",
         "features": [
@@ -65,7 +73,7 @@ def get_capabilities():
             {"id": "clean2d", "label": "2D Structure Cleaning", "status": active_status},
             {"id": "conformer3d", "label": "3D Conformer Viewer (ETKDGv3 + 3Dmol.js)", "status": active_status},
             {"id": "name_to_structure", "label": "Name to Structure (OPSIN)", "status": "available"},
-            {"id": "auth_projects", "label": "Accounts, Auth & Saved Projects", "status": persistence_status},
+            {"id": "auth_projects", "label": "Accounts, Auth & Saved Projects", "status": auth_status},
             {"id": "iupac", "label": "Structure to IUPAC Name (PubChem NIH lookup)", "status": "available"},
             {"id": "spectra", "label": "IR/1H/13C NMR correlation estimates (not measured spectra)", "status": "experimental"},
             {"id": "reaction_suggestions", "label": "Rule/template-based reaction suggestions", "status": "experimental"},
