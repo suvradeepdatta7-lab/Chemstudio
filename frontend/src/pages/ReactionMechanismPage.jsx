@@ -68,7 +68,7 @@ export function ReactionMechanismPage() {
         <section className="panel-section" style={{ paddingTop: 16 }}>
           <div className="section-head">
             <h2>Reaction setup</h2>
-            <span className={`saved-type ${status?.transformer?.available ? '' : 'status-warning'}`}>
+            <span className="saved-type">
               {status?.transformer?.available ? 'Transformer connected' : 'Transformer not connected'}
             </span>
           </div>
@@ -103,7 +103,7 @@ export function ReactionMechanismPage() {
           <section className="panel-section" style={{ paddingTop: 20 }}>
             <div className="section-head"><h2>Predicted product candidates</h2><span className="saved-type">{result.provider || 'Transformer'}</span></div>
             <p className="muted-note">Ranked model outputs. A score is shown only when the inference provider returns one; it is not automatically a calibrated probability.</p>
-            <div className="rxn-card-grid">
+            <div className="rxn-card-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 14 }}>
               {result.predictions.map((candidate) => (
                 <article className="rxn-card" key={candidate.smiles}>
                   <div className="section-head"><h3>Candidate {candidate.rank}</h3>{candidate.model_score != null && <span className="saved-type">Model score: {candidate.model_score.toFixed(3)}</span>}</div>
