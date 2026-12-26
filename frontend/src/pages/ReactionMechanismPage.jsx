@@ -109,6 +109,14 @@ export function ReactionMechanismPage() {
               <button className="btn btn-primary" type="button" disabled={activeStep === STEPS.length - 1} onClick={() => setActiveStep((s) => s + 1)}>Next step</button>
             </div>
           </article>
+          <div className="panel-section" style={{ marginTop: 16 }}>
+            <h3>References used for this worked example</h3>
+            <ul className="docs-list">
+              <li><a href="https://archive.nptel.ac.in/content/storage2/courses/104103022/download/module8.pdf" target="_blank" rel="noreferrer">NPTEL / IITs & IISc — Principles of Organic Synthesis, Lossen rearrangement</a></li>
+              <li><a href="https://onlinelibrary.wiley.com/doi/10.1002/9780470638859.conrr398" target="_blank" rel="noreferrer">Wiley — Lossen Rearrangement (reaction overview and mechanism)</a></li>
+              <li><a href="https://www.rdkit.org/docs/GettingStartedInPython.html#chemical-reactions" target="_blank" rel="noreferrer">RDKit documentation — reaction SMARTS and reaction drawing (for the planned product engine)</a></li>
+            </ul>
+          </div>
           <p className="muted-note" style={{ marginTop: 12 }}>Scientific note: the exact arrow-pushing is best interpreted as a coupled rearrangement/elimination after deprotonation; avoid treating the displayed generic intermediate formulas as a complete atom-mapped transition-state calculation.</p>
         </section>
       </div>
