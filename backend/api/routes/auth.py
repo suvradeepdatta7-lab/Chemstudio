@@ -1,6 +1,7 @@
 """Authentication routes: register, login, logout, current user, and reset architecture."""
 
 import hashlib
+import os
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -8,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
+from core.config import DATABASE_URL, IS_VERCEL
 from core.security import (
     create_access_token,
     decode_access_token,
@@ -30,6 +32,22 @@ router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
+def _ensure_auth_storage():
+    """Fail closed on Vercel unless durable storage and a stable JWT secret exist."""
+    if not IS_VERCEL:
+        return
+    if DATABASE_URL.startswith("sqlite"):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Accounts and saved projects are temporarily unavailable until persistent PostgreSQL storage is configured.",
+        )
+    if not os.getenv("CHEMSTUDIO_SECRET_KEY", "").strip():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Accounts are temporarily unavailable until a stable signing secret is configured.",
+        )
+
+
 def _normalize_email(email: str) -> str:
     cleaned = email.strip().lower()
     if not _EMAIL_RE.match(cleaned):
@@ -41,7 +59,8 @@ def _normalize_email(email: str) -> str:
 
 
 def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
-    """FastAPI dependency returning the authenticated User or raising 401."""
+    """Return the authenticated User or raise an authorization/storage error."""
+    _ensure_auth_storage()
     token = require_bearer_token(request)
     payload = decode_access_token(token)
     if not payload or "sub" not in payload:
@@ -78,6 +97,7 @@ def _to_user_response(user: User) -> UserResponse:
 @router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
 def register_user(payload: RegisterRequest, db: Session = Depends(get_db)):
     """Create a new ChemStudio user account with salted scrypt password hashing."""
+    _ensure_auth_storage()
     email = _normalize_email(payload.email)
     existing = db.query(User).filter(User.email == email).first()
     if existing:
@@ -94,7 +114,6 @@ def register_user(payload: RegisterRequest, db: Session = Depends(get_db)):
     db.add(user)
     db.flush()
 
-    # Create a starter default project so the user can save structures immediately.
     default_project = Project(
         user_id=user.id,
         name="My Workspace",
@@ -110,7 +129,8 @@ def register_user(payload: RegisterRequest, db: Session = Depends(get_db)):
 
 @router.post("/login", response_model=AuthResponse)
 def login_user(payload: LoginRequest, db: Session = Depends(get_db)):
-    """Authenticate an existing user and issue a signed JWT bearer token."""
+    """Authenticate an existing ChemStudio user and issue a signed JWT bearer token."""
+    _ensure_auth_storage()
     email = _normalize_email(payload.email)
     user = db.query(User).filter(User.email == email).first()
     if not user or not verify_password(payload.password, user.password_hash):
@@ -137,12 +157,12 @@ def get_me(current_user: User = Depends(get_current_user)):
 
 @router.post("/password-reset/request")
 def request_password_reset(payload: PasswordResetRequest, db: Session = Depends(get_db)):
-    """Architecture endpoint for password reset requests.
+    """Prepare a reset token only when durable storage and stable signing are configured.
 
-    Stores a hashed one-time reset token if the account exists, without leaking
-    whether an email is registered. Email delivery (SMTP/Resend) can be attached
-    in production deployments.
+    Email delivery and token redemption are not implemented yet; this endpoint must
+    not be presented as a complete password-reset workflow.
     """
+    _ensure_auth_storage()
     email = _normalize_email(payload.email)
     user = db.query(User).filter(User.email == email).first()
     if user:
@@ -162,6 +182,6 @@ def request_password_reset(payload: PasswordResetRequest, db: Session = Depends(
         "status": "accepted",
         "message": (
             "If an account exists for that email, a password reset token has been prepared. "
-            "Configure an email provider in production to deliver reset links."
+            "Email delivery and token redemption must be configured before this is a usable reset flow."
         ),
     }
