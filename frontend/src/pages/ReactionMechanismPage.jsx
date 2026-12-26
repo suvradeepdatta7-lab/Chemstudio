@@ -10,10 +10,8 @@ const LOSSEN_STEPS = [
 ];
 
 export function ReactionMechanismPage() {
-  const editorRef = useRef(null);
-  const [reagent, setReagent] = useState('');
-  const [conditions, setConditions] = useState('');
-  const [reagentSmiles, setReagentSmiles] = useState('');
+  const substrateEditorRef = useRef(null);
+  const reactantEditorRef = useRef(null);
   const [topN, setTopN] = useState(5);
   const [status, setStatus] = useState(null);
   const [result, setResult] = useState(null);
@@ -34,7 +32,7 @@ export function ReactionMechanismPage() {
     setError('');
     try {
       const mapped = await mapReactionAtoms({
-        reactants_smiles: [substrateSmiles, reagentSmiles].filter(Boolean).join('.'),
+        reactants_smiles: substrateSmiles,
         products_smiles: candidate.smiles,
       });
       setAtomMaps((current) => ({ ...current, [candidate.smiles]: mapped }));
@@ -48,28 +46,31 @@ export function ReactionMechanismPage() {
   const predict = async () => {
     setError('');
     setResult(null);
-    if (!editorRef.current) {
-      setError('The structure editor is still loading.');
+    if (!substrateEditorRef.current || !reactantEditorRef.current) {
+      setError('Both structure editors are still loading.');
       return;
     }
     setBusy(true);
     try {
-      const smiles = (await editorRef.current.getSmiles()).trim();
-      if (!smiles) throw new Error('Draw at least one substrate first.');
+      const substrate = (await substrateEditorRef.current.getSmiles()).trim();
+      const reactant = (await reactantEditorRef.current.getSmiles()).trim();
+      if (!substrate) throw new Error('Draw the substrate first.');
+      if (!reactant) throw new Error('Draw the second reactant first.');
+      const smiles = `${substrate}.${reactant}`;
       setSubstrateSmiles(smiles);
       let response;
       if (status?.transformer?.available) {
         response = await predictReactionWithModel({
           reactants_smiles: smiles,
-          reagent_smiles: reagentSmiles.trim(),
-          conditions: [reagent, conditions].filter(Boolean).join('; '),
+          reagent_smiles: '',
+          conditions: '',
           top_n: topN,
         });
       } else {
         response = await predictReactionProduct({
           reactants: smiles,
-          reagents: [reagent, reagentSmiles].filter(Boolean).join('; '),
-          conditions,
+          reagents: '',
+          conditions: '',
           category: 'organic',
         });
         response = { ...response, engine: 'curated_rules', provider: 'ChemStudio RDKit rule engine' };
@@ -90,7 +91,7 @@ export function ReactionMechanismPage() {
         <header className="docs-header dash-header">
           <div>
             <h1 className="docs-title">Reaction Mechanism & Product Prediction</h1>
-            <p className="docs-lead">Draw starting materials, add reagents and conditions, and use built-in curated RDKit rules, with an optional transformer when configured.</p>
+            <p className="docs-lead">Draw the substrate and the second reactant. ChemStudio will check for a supported reaction and predict the product.</p>
           </div>
           <span className="saved-type">Organic reaction workspace</span>
         </header>
@@ -102,23 +103,14 @@ export function ReactionMechanismPage() {
               {status?.transformer?.available ? 'Transformer endpoint configured' : 'Built-in rules available'}
             </span>
           </div>
-          <p className="muted-note">Draw the substrate(s) in the editor. Add any reagent as a structure using SMILES as well as its familiar name. Separate multiple reagent SMILES with dots. Solvent, catalyst and temperature can be entered as conditions.</p>
-          <div className="rxn-mech-editor" style={{ height: 390, position: 'relative', border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden', marginTop: 12 }}>
-            <ChemicalEditor onReady={(ketcher) => { editorRef.current = ketcher; }} onError={setError} />
+          <p className="muted-note">Draw one molecule or reactant set in each box. No solvent, temperature, catalyst, or other reaction-condition fields are required.</p>
+          <div className="coord-form" style={{ marginTop: 14, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16 }}>
+            <div><h3>Substrate</h3><div className="rxn-mech-editor" style={{ height: 350, position: 'relative', border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden', marginTop: 8 }}><ChemicalEditor onReady={(ketcher) => { substrateEditorRef.current = ketcher; }} onError={setError} /></div></div>
+            <div><h3>Reactant</h3><div className="rxn-mech-editor" style={{ height: 350, position: 'relative', border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden', marginTop: 8 }}><ChemicalEditor onReady={(ketcher) => { reactantEditorRef.current = ketcher; }} onError={setError} /></div></div>
           </div>
-          <div className="coord-form" style={{ marginTop: 14 }}>
-            <label className="field"><span>Reagent / catalyst names</span><input className="text-input" value={reagent} onChange={(e) => setReagent(e.target.value)} placeholder="e.g. NaBH₄, catalytic H₂SO₄, Pd/C" /></label>
-            <label className="field"><span>Reagent / co-reactant SMILES (optional)</span><input className="text-input" value={reagentSmiles} onChange={(e) => setReagentSmiles(e.target.value)} placeholder="e.g. O.O or [BH4-].[Na+]" /></label>
-            <label className="field"><span>Solvent / temperature / work-up</span><input className="text-input" value={conditions} onChange={(e) => setConditions(e.target.value)} placeholder="e.g. MeOH, 0 °C; then aqueous work-up" /></label>
-            <label className="field"><span>Number of product candidates</span><select className="text-input" value={topN} onChange={(e) => setTopN(Number(e.target.value))}><option value={3}>3 candidates</option><option value={5}>5 candidates</option><option value={10}>10 candidates</option></select></label>
-          </div>
-          <div className="rxn-equation" style={{ margin: '18px 0', padding: 16, background: 'var(--canvas-bg)', border: '1px solid var(--border-subtle)', borderRadius: 8 }}>
-            <strong>Substrate(s)</strong>
-            <span className="rxn-arrow"><small>{[reagent, reagentSmiles].filter(Boolean).join(' · ') || 'Reagent / catalyst'}</small><strong>→</strong><small>{conditions || 'Conditions'}</small></span>
-            <strong>Predicted products</strong>
-          </div>
+          <div className="rxn-equation" style={{ margin: '18px 0', padding: 16, background: 'var(--canvas-bg)', border: '1px solid var(--border-subtle)', borderRadius: 8 }}><strong>Substrate + Reactant</strong><span className="rxn-arrow"><strong>→</strong></span><strong>Predicted products</strong></div>
           <button className="btn btn-primary" type="button" disabled={busy} onClick={predict}>{busy ? 'Predicting products…' : 'Predict possible products'}</button>
-          {substrateSmiles && <p className="muted-note" style={{ marginTop: 10 }}>Substrate SMILES: <code>{substrateSmiles}</code></p>}
+          {substrateSmiles && <p className="muted-note" style={{ marginTop: 10 }}>Combined reactant SMILES: <code>{substrateSmiles}</code></p>}
           {error && <p className="analysis-alert" role="alert" style={{ marginTop: 10 }}>{error}</p>}
           {!status?.transformer?.available && (
             <div className="rxn-card" style={{ marginTop: 14 }}>
@@ -132,7 +124,7 @@ export function ReactionMechanismPage() {
         {result && (
           <section className="panel-section" style={{ paddingTop: 20 }}>
             <div className="section-head"><h2>Predicted product candidates</h2><span className="saved-type">{result.provider || 'Transformer'}</span></div>
-            <p className="muted-note">Ranked model outputs. A score is shown only when the inference provider returns one; it is not automatically a calibrated probability.</p>
+            <p className="muted-note">Possible product output. The result depends on the supported reaction rules or configured prediction model.</p>
             {result.engine === 'curated_rules' && <article className="rxn-card" style={{ marginBottom: 14 }}><h3>{result.rule_name || 'No rule matched'}</h3><p><strong>Products:</strong> {result.products || result.message}</p>{result.balanced_equation && <p><strong>Equation:</strong> {result.balanced_equation}</p>}{result.product_smiles && <p className="smiles-box"><strong>RDKit product SMILES:</strong> <code>{result.product_smiles}</code></p>}{result.conditions && <p><strong>Typical conditions:</strong> {result.conditions}</p>}{result.reference && <p><strong>Reference:</strong> {result.reference}</p>}<p className="muted-note">{result.disclaimer}</p></article>}
             <div className="rxn-card-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 14 }}>
               {(result.predictions || []).map((candidate) => (
