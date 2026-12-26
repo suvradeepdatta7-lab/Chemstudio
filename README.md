@@ -83,6 +83,10 @@ The Vercel project uses the repository's root `vercel.json` to route the fronten
 
 See [docs/production-readiness.md](docs/production-readiness.md) and [docs/deployment-guide.md](docs/deployment-guide.md).
 
+## Reaction prediction
+
+The Reaction Mechanism workspace supports a pluggable transformer prediction service. The API validates and renders candidate product structures with RDKit; RXN-Sandbox must be deployed separately and connected using `CHEMSTUDIO_RXN_PREDICTOR_URL`. Optional RXNMapper support is isolated in `backend/requirements-ml.txt` because atom mapping is not the same as product prediction. See [docs/reaction-prediction-engine.md](docs/reaction-prediction-engine.md) for architecture, deployment, licensing and scientific limitations. The transformer is not active until its external inference service is deployed and configured.
+
 ## Scientific limitations
 
 Reaction suggestions, coordination models, nomenclature lookups, 3D conformers, and spectroscopy estimates have distinct coverage and assumptions. Do not treat estimated spectra or rule-based reaction suggestions as experimental or guaranteed predictions. Review the scientific notes before using results in research or teaching.
