@@ -18,6 +18,7 @@ export function Navbar({
     { id: 'workspace', label: 'Workspace' },
     { id: 'coordination', label: 'Coordination' },
     { id: 'reactions', label: 'Reactions Lab' },
+    { id: 'mechanism', label: 'Reaction Mechanism' },
     { id: 'orbitals', label: 'Orbitals Lab' },
     { id: 'projects', label: 'Projects' },
     { id: 'docs', label: 'Docs' },
