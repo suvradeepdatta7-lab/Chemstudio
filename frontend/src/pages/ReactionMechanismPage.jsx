@@ -21,7 +21,8 @@ export function ReactionMechanismPage() {
   const [error, setError] = useState('');
   const [substrateSmiles, setSubstrateSmiles] = useState('');
   const [atomMaps, setAtomMaps] = useState({});
-  const [mappingBusy, setMappingBusy] = useState('');\n  const [showExample, setShowExample] = useState(false);
+  const [mappingBusy, setMappingBusy] = useState('');
+  const [showExample, setShowExample] = useState(false);
   const [exampleStep, setExampleStep] = useState(0);
 
   useEffect(() => {
