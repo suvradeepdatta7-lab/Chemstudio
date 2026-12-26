@@ -97,3 +97,30 @@ def test_vercel_auth_guard_passes_with_durable_storage_and_secret(monkeypatch):
     monkeypatch.setenv("CHEMSTUDIO_SECRET_KEY", "test-only-stable-secret")
 
     auth_routes._ensure_auth_storage()
+
+
+def test_reaction_engine_status_reports_optional_transformer():
+    response = client.get("/api/reactions/engine-status")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["rule_engine"]["available"] is True
+    assert "transformer" in payload
+
+
+def test_transformer_prediction_fails_clearly_when_not_configured(monkeypatch):
+    monkeypatch.delenv("CHEMSTUDIO_RXN_PREDICTOR_URL", raising=False)
+    response = client.post(
+        "/api/reactions/predict-ml",
+        json={"reactants_smiles": "CCO", "reagent_smiles": "", "conditions": "", "top_n": 3},
+    )
+    assert response.status_code == 503
+    assert "CHEMSTUDIO_RXN_PREDICTOR_URL" in response.json()["detail"]
+
+
+def test_transformer_prediction_rejects_invalid_smiles(monkeypatch):
+    monkeypatch.setenv("CHEMSTUDIO_RXN_PREDICTOR_URL", "https://model.example/predict")
+    response = client.post(
+        "/api/reactions/predict-ml",
+        json={"reactants_smiles": "not-a-smiles", "top_n": 3},
+    )
+    assert response.status_code == 422
