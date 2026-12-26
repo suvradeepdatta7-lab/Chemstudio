@@ -51,6 +51,22 @@ def predict_reaction(payload: ReactionPredictRequest):
     )
 
 
+class AtomMapRequest(BaseModel):
+    reactants_smiles: str = Field(..., min_length=1, max_length=1600)
+    products_smiles: str = Field(..., min_length=1, max_length=1600)
+
+
+@router.post("/map-atoms")
+def map_reaction(payload: AtomMapRequest):
+    """Map atom correspondence in a complete, already-known reaction."""
+    try:
+        return map_reaction_atoms(payload.reactants_smiles, payload.products_smiles)
+    except ReactionPredictorUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @router.post("/predict-ml")
 async def predict_reaction_ml(payload: TransformerPredictRequest):
     """Predict product candidates through a separately hosted transformer worker."""
