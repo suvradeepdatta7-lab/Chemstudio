@@ -8,10 +8,14 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 ENVIRONMENT = os.getenv("CHEMSTUDIO_ENV", "development").lower()
 IS_PRODUCTION = ENVIRONMENT == "production"
+IS_VERCEL = bool(os.getenv("VERCEL"))
 
-# Database URL: PostgreSQL in production (e.g. postgresql+psycopg://...),
-# local SQLite file by default for zero-setup development and testing.
-DEFAULT_SQLITE = f"sqlite:///{(BASE_DIR / 'chemstudio.db').as_posix()}"
+# Database URL: PostgreSQL in production (e.g. postgresql+psycopg://...).
+# On Vercel serverless, the app directory is read-only, so fallback SQLite uses /tmp.
+if IS_VERCEL:
+    DEFAULT_SQLITE = "sqlite:////tmp/chemstudio.db"
+else:
+    DEFAULT_SQLITE = f"sqlite:///{(BASE_DIR / 'chemstudio.db').as_posix()}"
 DATABASE_URL = os.getenv("DATABASE_URL", DEFAULT_SQLITE)
 
 # Normalize legacy postgres:// URLs from some cloud providers.
@@ -40,6 +44,14 @@ CORS_ORIGINS = [
     for origin in os.getenv("CHEMSTUDIO_CORS_ORIGINS", _default_origins).split(",")
     if origin.strip()
 ]
+for _vercel_host in (
+    os.getenv("VERCEL_URL", "").strip(),
+    os.getenv("VERCEL_PROJECT_PRODUCTION_URL", "").strip(),
+):
+    if _vercel_host:
+        _origin = _vercel_host if _vercel_host.startswith("http") else f"https://{_vercel_host}"
+        if _origin not in CORS_ORIGINS:
+            CORS_ORIGINS.append(_origin)
 
 # Request guardrails.
 MAX_REQUEST_BODY_BYTES = int(os.getenv("CHEMSTUDIO_MAX_BODY_BYTES", str(2 * 1024 * 1024)))

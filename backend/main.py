@@ -17,7 +17,7 @@ from api.routes.coordination import router as coordination_router
 from api.routes.health import APP_VERSION, router as health_router
 from api.routes.projects import router as projects_router
 from api.routes.reactions import router as reactions_router
-from core.config import CORS_ORIGINS
+from core.config import CORS_ORIGINS, IS_VERCEL
 from core.security import SecurityMiddleware
 from db.database import init_db
 
@@ -26,6 +26,14 @@ from db.database import init_db
 async def lifespan(_app: FastAPI):
     init_db()
     yield
+
+
+# On serverless runtimes (e.g. Vercel Functions), ensure tables exist even if lifespan is skipped.
+if IS_VERCEL:
+    try:
+        init_db()
+    except Exception:
+        pass
 
 
 app = FastAPI(
