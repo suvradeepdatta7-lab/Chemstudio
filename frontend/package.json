@@ -1,0 +1,26 @@
+{
+  "name": "chemstudio-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Free, open-source React workbench for ChemStudio.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "3dmol": "^3.0.0",
+    "events": "^3.3.0",
+    "ketcher-core": "^3.21.0",
+    "ketcher-macromolecules": "^3.21.0",
+    "ketcher-react": "^3.21.0",
+    "ketcher-standalone": "^3.21.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^6.0.7"
+  }
+}
