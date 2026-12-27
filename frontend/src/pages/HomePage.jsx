@@ -50,8 +50,6 @@ export function HomePage({
   setAnalysis,
   notice,
   setNotice,
-  autoAnalyze,
-  setAutoAnalyze,
   pendingLoadItem,
   onPendingItemLoaded,
 }) {
@@ -905,8 +903,6 @@ export function HomePage({
           isAnalyzing={isAnalyzing}
           error={error}
           validationIssues={validationIssues}
-          autoAnalyze={autoAnalyze}
-          onToggleAutoAnalyze={setAutoAnalyze}
           onAnalyze={() => handleAnalyze({ silentEmpty: false })}
           editorReady={editorReady}
           apiStatus={apiStatus}
