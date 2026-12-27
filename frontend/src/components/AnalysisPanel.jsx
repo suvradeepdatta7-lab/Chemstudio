@@ -103,14 +103,9 @@ export function AnalysisPanel({
           </p>
         </div>
 
-        <label className="auto-toggle" title="Automatically re-analyze after editing stops">
-          <input
-            type="checkbox"
-            checked={autoAnalyze}
-            onChange={(e) => onToggleAutoAnalyze(e.target.checked)}
-          />
-          <span>Auto</span>
-        </label>
+        <span className="auto-analysis-indicator" title="Molecular analysis runs automatically after each drawing change">
+          Auto-analysis ON
+        </span>
       </div>
 
       <div className="analysis-body">
