@@ -13,7 +13,7 @@ import { checkHealth, getMe, getStoredToken, logoutUser } from './services/api.j
 export default function App() {
   const [activePage, setActivePage] = useState('workspace');
   const [analysis, setAnalysis] = useState(null);
-  const [autoAnalyze, setAutoAnalyze] = useState(false);
+  const [autoAnalyze] = useState(true);
   const [notice, setNotice] = useState('Initializing Ketcher chemical editor…');
   const [user, setUser] = useState(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
