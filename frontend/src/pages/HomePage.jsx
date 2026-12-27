@@ -59,6 +59,7 @@ export function HomePage({
   const fileInputRef = useRef(null);
   const debounceTimerRef = useRef(null);
   const suppressChangeRef = useRef(false);
+  const analysisRequestIdRef = useRef(0);
 
   const [editorReady, setEditorReady] = useState(false);
   const [mode, setMode] = useState('structure'); // structure | reaction
@@ -165,12 +166,14 @@ export function HomePage({
     async ({ silentEmpty = false } = {}) => {
       if (!ketcherRef.current) return;
 
+      const requestId = ++analysisRequestIdRef.current;
       setError(null);
       setValidationIssues([]);
       setIsAnalyzing(true);
 
       try {
         const extracted = await extractDrawnStructure();
+        if (requestId !== analysisRequestIdRef.current) return;
         if (!extracted) {
           setAnalysis(null);
           if (!silentEmpty) {
@@ -181,30 +184,35 @@ export function HomePage({
         }
 
         const result = await analyzeStructure(extracted.structure, extracted.format);
+        if (requestId !== analysisRequestIdRef.current) return;
         setAnalysis(result);
         const fgCount = result.functional_groups?.length || 0;
         setNotice(
           `Analyzed ${result.molecular_formula} (MW ${result.molecular_weight.toFixed(2)} g/mol, ${fgCount} functional group type${fgCount === 1 ? '' : 's'}).`
         );
       } catch (err) {
+        if (requestId !== analysisRequestIdRef.current) return;
         setAnalysis(null);
         setError(err.message || 'Could not analyze the drawn structure.');
         setValidationIssues(err.issues || []);
         setNotice(`Analysis failed: ${err.message || 'Unknown error'}`);
       } finally {
-        setIsAnalyzing(false);
+        if (requestId === analysisRequestIdRef.current) setIsAnalyzing(false);
       }
     },
     [extractDrawnStructure, setAnalysis, setNotice]
   );
 
+  // Always analyze the latest drawing automatically after the user pauses editing.
+  // Invalidate in-flight requests immediately so an older structure cannot overwrite newer results.
   const handleEditorChange = useCallback(() => {
-    if (!autoAnalyze || suppressChangeRef.current || mode !== 'structure') return;
+    if (suppressChangeRef.current || mode !== 'structure') return;
+    analysisRequestIdRef.current += 1;
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     debounceTimerRef.current = setTimeout(() => {
       handleAnalyze({ silentEmpty: true });
-    }, 900);
-  }, [autoAnalyze, mode, handleAnalyze]);
+    }, 650);
+  }, [mode, handleAnalyze]);
 
   useEffect(() => {
     return () => {
