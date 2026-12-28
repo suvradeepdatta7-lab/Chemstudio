@@ -8,6 +8,7 @@ import { DocsPage } from './pages/DocsPage.jsx';
 import { HomePage } from './pages/HomePage.jsx';
 import { OrbitalsLabPage } from './pages/OrbitalsLabPage.jsx';
 import { ReactionsLabPage } from './pages/ReactionsLabPage.jsx';
+import { ReactionMechanismPage } from './pages/ReactionMechanismPage.jsx';
 import { checkHealth, getMe, getStoredToken, logoutUser } from './services/api.js';
 
 export default function App() {
@@ -148,6 +149,7 @@ export default function App() {
             }}
           />
         )}
+        {activePage === 'mechanism' && <ReactionMechanismPage />}
         {activePage === 'orbitals' && <OrbitalsLabPage />}
         {activePage === 'docs' && <DocsPage apiStatus={apiStatus} />}
         {activePage === 'about' && <AboutPage onOpenWorkspace={() => setActivePage('workspace')} />}

@@ -1,0 +1,4 @@
+# Optional ML tooling; deliberately excluded from Vercel's lightweight requirements.txt.
+# Install in a dedicated inference/worker environment, not in the serverless API.
+-r requirements.txt
+rxnmapper[rdkit]>=0.4.2
