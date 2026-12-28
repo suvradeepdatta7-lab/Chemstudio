@@ -58,6 +58,8 @@ export function HomePage({
   const debounceTimerRef = useRef(null);
   const suppressChangeRef = useRef(false);
   const analysisRequestIdRef = useRef(0);
+  const lastObservedSmilesRef = useRef(null);
+  const smilesPollInFlightRef = useRef(false);
 
   const [editorReady, setEditorReady] = useState(false);
   const [mode, setMode] = useState('structure'); // structure | reaction
@@ -205,12 +207,50 @@ export function HomePage({
   // Invalidate in-flight requests immediately so an older structure cannot overwrite newer results.
   const handleEditorChange = useCallback(() => {
     if (suppressChangeRef.current || mode !== 'structure') return;
+    // Hide the previous molecule's results immediately; never present stale chemistry
+    // while the newly drawn structure is waiting for its debounced analysis.
     analysisRequestIdRef.current += 1;
+    setAnalysis(null);
+    setError(null);
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     debounceTimerRef.current = setTimeout(() => {
       handleAnalyze({ silentEmpty: true });
     }, 650);
-  }, [mode, handleAnalyze]);
+  }, [mode, handleAnalyze, setAnalysis]);
+
+  // Ketcher's change subscription is the primary signal. This lightweight SMILES
+  // watcher is a fallback for browsers/mobile WebViews where editor events can be
+  // missed; it only schedules analysis when the actual molecular graph changes.
+  useEffect(() => {
+    if (!editorReady || mode !== 'structure') return undefined;
+    let active = true;
+    const pollStructure = async () => {
+      const ketcher = ketcherRef.current;
+      if (!active || !ketcher || smilesPollInFlightRef.current) return;
+      smilesPollInFlightRef.current = true;
+      try {
+        const smiles = (await ketcher.getSmiles()).trim();
+        if (!active) return;
+        if (lastObservedSmilesRef.current === null) {
+          lastObservedSmilesRef.current = smiles;
+          if (smiles) handleEditorChange();
+        } else if (smiles !== lastObservedSmilesRef.current) {
+          lastObservedSmilesRef.current = smiles;
+          handleEditorChange();
+        }
+      } catch {
+        // Ketcher may be between editor operations; the next poll will retry.
+      } finally {
+        smilesPollInFlightRef.current = false;
+      }
+    };
+    pollStructure();
+    const timer = setInterval(pollStructure, 500);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [editorReady, mode, handleEditorChange]);
 
   useEffect(() => {
     return () => {
